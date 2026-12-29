@@ -1,37 +1,26 @@
-# === Virtual Environments ===
-lc-academy-env/
-.venv/
-env/
-venv/
-ENV/
-
-# === Python Caches & Build Files ===
+# Python
 __pycache__/
 *.py[cod]
-*$py.class
 .pytest_cache/
-.mypy_cache/
-.ruff_cache/
+.venv/
+venv/
+env/
+ENV/
+lc-academy-env/
 
-# === Local Databases & Vector Stores ===
-# Exclude in-memory state snapshots or local Chroma/Faiss disk persistence dumps
-.chroma/
+# Web page
+node_modules/
+dist/
+
+# Local data
+output/
 *.db
 *.sqlite
 
-# === Local Knowledge Base Files ===
-# Excludes the text and PDF knowledge bases containing proprietary data
-!requirements.txt
-
-# === Environment Variables & Secrets ===
-# Never commit your local API keys or profile files
+# Secrets
 .env
-.env.local
-.secret
+.env.*
 secrets.json
 
-# === Mac System Files ===
+# Mac
 .DS_Store
-.AppleDouble
-.LSOverride
-Icon

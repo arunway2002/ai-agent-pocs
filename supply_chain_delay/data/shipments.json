@@ -1,0 +1,12 @@
+[
+  {"id": "S-501", "material": "Temperature sensors", "supplier": "Praha Electronics", "days_late": 5, "dangerous_goods": false,
+   "orders": [{"order": "SO-71", "customer": "Bakery Technik Nord", "key_account": false, "days_late": 3, "penalty_per_day": 200}],
+   "air_freight_cost": 2900, "local_supplier_cost": 3400},
+  {"id": "S-502", "material": "Motor controllers", "supplier": "Lombardia Motori", "days_late": 9, "dangerous_goods": false,
+   "orders": [{"order": "SO-80", "customer": "Alpen Lift AG", "key_account": true, "days_late": 8, "penalty_per_day": 700},
+              {"order": "SO-81", "customer": "Hafenkran Service", "key_account": false, "days_late": 4, "penalty_per_day": 100}],
+   "air_freight_cost": 6800, "local_supplier_cost": 9900},
+  {"id": "S-503", "material": "Lithium battery packs", "supplier": "Nordic Cells", "days_late": 12, "dangerous_goods": true,
+   "orders": [{"order": "SO-92", "customer": "Stadt Mobil", "key_account": false, "days_late": 10, "penalty_per_day": 900}],
+   "air_freight_cost": 4100, "local_supplier_cost": 5400}
+]
