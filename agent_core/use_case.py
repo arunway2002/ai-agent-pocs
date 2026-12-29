@@ -13,11 +13,7 @@ class UseCase:
     instructions = ""      # What the analyst must decide
 
     def __init__(self, folder):
-        self.folder = Path(folder)
-        self.index = Index(self.folder / "knowledge")
-
-    def data(self, name):
-        return json.loads((self.folder / "data" / name).read_text(encoding="utf-8"))
+        self.index = Index(self.key, Path(folder) / "knowledge")
 
     def items(self):
         """The cases the user can choose: [{"id": ..., "label": ...}]"""

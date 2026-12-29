@@ -6,7 +6,7 @@ A finance team writes this comment every month. The agents explain each large di
 
 | Part | Content |
 |---|---|
-| `data/budget.json` | Budget and postings of made-up cost accounts |
+| `data` | Example data for the tables `budget.accounts` and `budget.postings` |
 | `knowledge/finance_memos.md` | Eight finance memos, FM-1 to FM-8 |
 | `mcp_server.py` | Tools: `list_variances`, `get_drivers` |
 | `use_case.py` | Instructions for the agents and the checks of the reviewer |

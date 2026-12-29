@@ -5,38 +5,34 @@
 import asyncio
 import json
 import logging
-import os
-from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
+import psycopg
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from starlette.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel, Field
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from agent_core import llm
 from agent_core.graph import run
+from database.connection import problem, read
 
+from . import store
 from .registry import USE_CASES
-from .store import RunStore
 
 ROOT = Path(__file__).parents[1]
-
-
-@asynccontextmanager
-async def lifespan(app):
-    path = Path(os.getenv("DATABASE", ROOT / "output" / "runs.db"))
-    path.parent.mkdir(parents=True, exist_ok=True)
-    app.state.store = RunStore(path)
-    app.state.busy = asyncio.Lock()  # One run at a time, so that a small computer can cope
-    yield
-
-
-app = FastAPI(title="AI agent proofs of concept", lifespan=lifespan)
+busy = asyncio.Lock()  # One run at a time, so that a small computer can cope
+app = FastAPI(title="AI agent proofs of concept")
 # There is no login, so only pages opened on this computer may use the API
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
+
+
+@app.exception_handler(psycopg.Error)
+async def database_error(request, error):
+    logging.error("Database error: %s", error)
+    return JSONResponse({"detail": problem(error)}, 503)
 
 
 class RunRequest(BaseModel):
@@ -62,7 +58,11 @@ def find_case(key):
 
 @app.get("/api/health")
 async def health():
-    """Shows whether Ollama runs and the two models are installed."""
+    """Shows whether PostgreSQL and Ollama are ready."""
+    try:
+        read("SELECT 1 FROM expense.claims LIMIT 1")
+    except psycopg.Error as error:
+        return {"ready": False, "problem": problem(error)}
     wanted = [llm.CHAT_MODEL, llm.EMBED_MODEL]
     try:
         installed = await llm.installed_models()
@@ -86,45 +86,49 @@ async def start_run(request: RunRequest):
     case = find_case(request.use_case)
     if request.item_id not in {item["id"] for item in case.items()}:
         raise HTTPException(404, "Unknown case")
-    if app.state.busy.locked():
+    if busy.locked():
         raise HTTPException(409, "Another run is active. Wait until it is finished.")
-    store = app.state.store
 
     async def stream():
-        async with app.state.busy:
+        async with busy:
             async for event in steps():
                 yield json.dumps(event) + "\n"
 
     async def steps():
-        events, status, run_id = [], "failed", None
+        run_id, finished = None, False
         try:
             run_id = store.start(case.key, request.item_id, llm.CHAT_MODEL)
             yield {"agent": "start", "run_id": run_id}
+            step = 0
             async for event in run(case, request.item_id):
-                events.append(event)
-                if event["agent"] == "result":
-                    status = "waiting"  # For the decision of a person
-                    store.finish(run_id, status, events)
+                step += 1
+                store.add_step(run_id, step, event)
+                if event["agent"] == "result":  # Now it waits for the decision of a person
+                    store.finish(run_id, "waiting", event["answer"]["decision"])
+                    finished = True
                 yield event
+        except psycopg.Error as error:
+            logging.exception("Run failed")
+            yield {"agent": "error", "text": problem(error)}
         except Exception:
             logging.exception("Run failed")
             yield {"agent": "error", "text": "The run failed. Is Ollama running? "
                    "The server log has the details."}
         finally:  # Also when the browser is closed halfway
-            if run_id and status == "failed":
-                store.finish(run_id, status, events)
+            if run_id and not finished:
+                store.finish(run_id, "failed")
 
     return StreamingResponse(stream(), media_type="application/x-ndjson")
 
 
 @app.get("/api/runs")
 def runs():
-    return app.state.store.latest()
+    return store.latest()
 
 
 @app.get("/api/runs/{run_id}")
 def one_run(run_id: int):
-    found = app.state.store.get(run_id)
+    found = store.get(run_id)
     if not found:
         raise HTTPException(404, "Unknown run")
     return found
@@ -133,9 +137,9 @@ def one_run(run_id: int):
 @app.post("/api/runs/{run_id}/decision")
 def decide(run_id: int, decision: Decision):
     """Save the decision of a person. Nothing else happens: no payment and no order."""
-    if not app.state.store.decide(run_id, decision.decision, decision.comment):
+    if not store.decide(run_id, decision.decision, decision.comment):
         raise HTTPException(409, "This run is not waiting for a decision")
-    return app.state.store.get(run_id)
+    return store.get(run_id)
 
 
 @app.post("/api/ask")

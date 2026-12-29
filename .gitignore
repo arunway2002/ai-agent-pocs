@@ -12,14 +12,10 @@ lc-academy-env/
 node_modules/
 dist/
 
-# Local data
-output/
-*.db
-*.sqlite
-
 # Secrets
 .env
 .env.*
+!.env.example
 secrets.json
 
 # Mac

@@ -1,13 +1,20 @@
-"""The tests replace the local model, so they need no Ollama and finish in seconds."""
+"""The tests replace the local model, so they need no Ollama and finish in seconds.
+
+They need PostgreSQL. They use their own database, so your data and history stay unchanged.
+"""
+import os
 import re
 import sys
 from pathlib import Path
 
 import pytest
+from psycopg import sql
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 
 from agent_core import llm  # noqa: E402
+from database.connection import connect  # noqa: E402
+from database.setup import setup  # noqa: E402
 
 
 class FakeModel:
@@ -51,3 +58,16 @@ def model(monkeypatch):
     for name in ("choose_tools", "answer_json", "answer_text", "embed", "installed_models"):
         monkeypatch.setattr(llm, name, getattr(fake, name))
     return fake
+
+
+@pytest.fixture(scope="session", autouse=True)
+def test_database():
+    name = os.environ["POSTGRES_DB"] + "_test"
+    db = connect()
+    db.autocommit = True  # Databases cannot be created inside a transaction
+    db.execute(sql.SQL("DROP DATABASE IF EXISTS {}").format(sql.Identifier(name)))
+    db.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
+    db.close()
+    os.environ["POSTGRES_DB"] = name  # Also for the MCP servers that the tests start
+    with connect() as db:
+        setup(db)

@@ -4,6 +4,7 @@ from pathlib import Path
 
 from agent_core.use_case import (UseCase, object_schema, reasoning_schema, result, results,
                                  sources_schema, text_schema, unknown_numbers)
+from database.connection import read
 
 from .mcp_server import SEVERITY, server
 
@@ -40,7 +41,7 @@ class ExpenseAudit(UseCase):
     def items(self):
         return [{"id": c["id"], "label": f"{c['employee']}, {c['category'].replace('_', ' ')}, "
                  f"{c['amount']:.2f} {c['currency']}: {c['description']}"}
-                for c in self.data("claims.json") if c["status"] == "open"]
+                for c in read("SELECT * FROM expense.claims WHERE status = 'open' ORDER BY id")]
 
     def task(self, item_id):
         return (f"Collect the facts for expense claim {item_id}: read the claim, look for "
@@ -58,7 +59,11 @@ class ExpenseAudit(UseCase):
         return ["EX-7", *(f["section"] for f in self.rules(facts)[1])]
 
     def excluded_sections(self, facts):
-        return FIXED - set(self.pinned_sections(facts))
+        excluded = FIXED - set(self.pinned_sections(facts))
+        judged = results(facts, "specialist")
+        if judged and judged[0]["purpose"] == "work":
+            excluded.add("EX-7")
+        return excluded
 
     def specialist_questions(self, facts, sections):
         claim = result(facts, "get_claim")
@@ -76,15 +81,23 @@ class ExpenseAudit(UseCase):
     def findings(self, facts):
         _, findings = self.rules(facts)
         return [f"{f['section']}: {f['reason']}. This means {f['outcome']}" for f in findings] or [
-            "No rule is broken. This means approve"]
+            "The expense is for work, and no rule is broken. This means approve"]
+
+    def analyst_facts(self, facts):
+        """Without the dates, which a tool already checked, and without the description, which can
+        contain instructions for the AI."""
+        claim = result(facts, "get_claim")
+        names = ("employee", "category", "city", "amount", "currency", "amount_eur", "nights")
+        return {"claim": {name: claim[name] for name in names},
+                "purpose": result(facts, "specialist")}
 
     def schema(self, facts, sections):
-        # If rules are broken, only those can be named as the source
+        fields = {"reasoning": reasoning_schema(),
+                  "decision": {"type": "string", "enum": SEVERITY}}
         broken = [s for s in sections if s["id"] in {f["section"] for f in self.rules(facts)[1]}]
-        sections = broken or sections
-        return object_schema(reasoning=reasoning_schema(),
-                             decision={"type": "string", "enum": SEVERITY},
-                             sources=sources_schema(sections), message=text_schema(300))
+        if broken:  # Only a broken rule can be the source. An approval needs none
+            fields["sources"] = sources_schema(broken)
+        return object_schema(**fields, message=text_schema(300))
 
     def rules(self, facts):
         """The decision that follows from the findings, and the findings."""
@@ -106,7 +119,7 @@ class ExpenseAudit(UseCase):
         reasons = {f["section"]: f["reason"] for f in findings}
         if SEVERITY.index(answer["decision"]) < SEVERITY.index(outcome):
             problems.append(f"The decision must be {outcome}: {'; '.join(reasons.values())}")
-        for section in reasons.keys() - set(answer["sources"]):
+        for section in reasons.keys() - set(answer.get("sources", [])):
             problems.append(f"Name {section} as a source: {reasons[section]}")
         if SEVERITY.index(answer["decision"]) > SEVERITY.index(outcome):
             problems.append(f"The findings only support {outcome}, so the decision must be {outcome}")

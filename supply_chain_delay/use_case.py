@@ -4,6 +4,7 @@ from pathlib import Path
 
 from agent_core.use_case import (UseCase, object_schema, reasoning_schema, result, sources_schema,
                                  text_schema, unknown_numbers)
+from database.connection import read
 
 from .mcp_server import server
 
@@ -25,7 +26,7 @@ class SupplyChainDelay(UseCase):
 
     def items(self):
         return [{"id": s["id"], "label": f"{s['material']} from {s['supplier']}, {s['days_late']} days late"}
-                for s in self.data("shipments.json")]
+                for s in read("SELECT * FROM supply.shipments ORDER BY id")]
 
     def task(self, item_id):
         return (f"Collect the facts for late shipment {item_id}: read the shipment, list the "

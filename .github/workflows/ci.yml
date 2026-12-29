@@ -11,6 +11,20 @@ permissions:
 jobs:
   python:
     runs-on: ubuntu-latest
+    env:  # A throwaway database that only exists during the test
+      POSTGRES_DB: agent_pocs
+      POSTGRES_USER: agent_pocs
+      POSTGRES_PASSWORD: only-for-this-test
+    services:
+      db:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: agent_pocs
+          POSTGRES_USER: agent_pocs
+          POSTGRES_PASSWORD: only-for-this-test
+        ports: ["5434:5432"]
+        options: >-
+          --health-cmd "pg_isready -U agent_pocs" --health-interval 3s --health-retries 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

@@ -4,6 +4,7 @@ from pathlib import Path
 
 from agent_core.use_case import (UseCase, object_schema, reasoning_schema, result, results,
                                  text_schema, unknown_numbers)
+from database.connection import read
 
 from .mcp_server import server
 
@@ -24,8 +25,8 @@ class BudgetVariance(UseCase):
         "decision is needs_follow_up if any cause is unknown, else ready.")
 
     def items(self):
-        months = sorted({p["month"] for p in self.data("budget.json")["postings"]}, reverse=True)
-        return [{"id": month, "label": "Budget against actual cost"} for month in months]
+        rows = read("SELECT DISTINCT month FROM budget.postings ORDER BY month DESC")
+        return [{"id": row["month"], "label": "Budget against actual cost"} for row in rows]
 
     def task(self, item_id):
         return (f"Collect the facts for the budget review of month {item_id}. First list the "

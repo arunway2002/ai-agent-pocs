@@ -6,7 +6,7 @@ The agents recommend one of three decisions: approve, ask the employee, or rejec
 
 | Part | Content |
 |---|---|
-| `data/claims.json` | Nine made-up claims. C-098 is already paid, and the others are open |
+| `data` | Example data for the tables `expense.claims`, `expense.exchange_rates` and `expense.hotel_limits`. C-098 is already paid, and the other eight claims are open |
 | `knowledge/expense_policy.md` | Ten policy rules, EX-1 to EX-10 |
 | `mcp_server.py` | Tools: `get_claim`, `find_duplicates`, `check_limits` |
 | `use_case.py` | Instructions for the agents and the checks of the reviewer |

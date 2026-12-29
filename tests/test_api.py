@@ -11,8 +11,7 @@ GOOD = [{"bought": "Lunch", "purpose": "work"},
 
 
 @pytest.fixture
-def client(model, monkeypatch, tmp_path):
-    monkeypatch.setenv("DATABASE", str(tmp_path / "runs.db"))
+def client(model):
     with TestClient(app) as test_client:
         yield test_client
 
@@ -59,3 +58,11 @@ def test_use_cases_health_and_question(client):
     reply = client.post("/api/ask", json={"use_case": "expense-audit",
                                           "question": "Can I claim toys and gifts?"}).json()
     assert reply["answer"] and "EX-7" in [s["id"] for s in reply["sections"]]
+
+
+def test_database_problem_is_explained(client, monkeypatch):
+    monkeypatch.setenv("POSTGRES_PORT", "1")
+    reply = client.get("/api/use-cases")
+    assert reply.status_code == 503
+    assert "docker compose up" in reply.json()["detail"]
+    assert not client.get("/api/health").json()["ready"]

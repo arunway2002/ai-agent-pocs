@@ -13,7 +13,7 @@ export default function App() {
     get('/use-cases').then((list) => {
       setCases(list)
       setPage(list[0].key)
-    }).catch((e) => setError(`The server does not answer: ${e.message}`))
+    }).catch((e) => setError(e.message))
     get('/health').then(setHealth).catch(() => {})
   }, [])
 

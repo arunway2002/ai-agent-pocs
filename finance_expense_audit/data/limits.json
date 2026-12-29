@@ -1,0 +1,4 @@
+{
+  "exchange_rates": {"EUR": 1.0, "GBP": 1.15, "USD": 0.92, "PLN": 0.23},
+  "hotel_limits": {"Munich": 200, "London": 200, "Paris": 200}
+}

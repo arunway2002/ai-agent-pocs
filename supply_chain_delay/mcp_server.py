@@ -2,21 +2,25 @@
 
 Try them without the agents: npx @modelcontextprotocol/inspector python -m supply_chain_delay.mcp_server
 """
-import json
-from pathlib import Path
-
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-SHIPMENTS = {s["id"]: s for s in json.loads(
-    (Path(__file__).parent / "data" / "shipments.json").read_text(encoding="utf-8"))}
+from database.connection import read
+
 server = MCPServer("late-shipments", log_level="WARNING")
 
 
 def _shipment(shipment_id):
-    if shipment_id not in SHIPMENTS:
+    found = read("SELECT * FROM supply.shipments WHERE id = %s", [shipment_id])
+    if not found:
         raise ToolError(f"Shipment {shipment_id} does not exist")
-    return SHIPMENTS[shipment_id]
+    return found[0]
+
+
+def _orders(shipment_id):
+    return read("""SELECT id AS "order", customer, key_account, days_late, penalty_per_day,
+                          days_late * penalty_per_day AS penalty
+                   FROM supply.orders WHERE shipment_id = %s ORDER BY id""", [shipment_id])
 
 
 @server.tool()
@@ -29,15 +33,15 @@ def get_shipment(shipment_id: str) -> dict:
 @server.tool()
 def get_affected_orders(shipment_id: str) -> dict:
     """List the customer orders that become late because of a shipment, with their penalties."""
-    return {"orders": [{**o, "penalty": o["days_late"] * o["penalty_per_day"]}
-                       for o in _shipment(shipment_id)["orders"]]}
+    _shipment(shipment_id)
+    return {"orders": _orders(shipment_id)}
 
 
 @server.tool()
 def compare_options(shipment_id: str) -> dict:
     """Compare the cost of waiting, air freight and a local supplier, and say what is possible."""
     shipment = _shipment(shipment_id)
-    penalty = sum(o["days_late"] * o["penalty_per_day"] for o in shipment["orders"])
+    penalty = sum(o["penalty"] for o in _orders(shipment_id))
     air = not shipment["dangerous_goods"]
     return {"currency": "EUR", "options": [
         {"option": "wait", "possible": True, "on_time": False,

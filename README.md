@@ -19,7 +19,8 @@ The first three share the same parts:
 | Folder | Content |
 |---|---|
 | [`agent_core`](agent_core) | The five agents, the document search and the connection to Ollama |
-| [`backend`](backend) | FastAPI server with live progress and an audit log in SQLite |
+| [`database`](database) | PostgreSQL tables, example data and connection |
+| [`backend`](backend) | FastAPI server with live progress and an audit log |
 | [`ui`](ui) | Web page in React |
 | [`tests`](tests) | Automatic tests that need no model |
 | [`docs`](docs) | [Architecture](docs/ARCHITECTURE.md) and [test steps](docs/TESTING.md) |
@@ -46,11 +47,21 @@ A small model makes mistakes. For this reason calculations are done in the tools
 | `llama3.2` (3B) | Tools, reasoning and writing | 2.0 GB |
 | `nomic-embed-text` | Document search | 274 MB |
 
-Both run on a Mac with 8 GB of memory. For another model, start the server with `CHAT_MODEL=<name>`. It must support tools in Ollama. Run `python evaluate.py` afterwards, because a smaller model can give worse answers.
+The PostgreSQL image with the pgvector extension needs about 700 MB more.
+
+Everything runs on a Mac with 8 GB of memory, if other large programs are closed. For another model, start the server with `CHAT_MODEL=<name>`. It must support tools in Ollama. Run `python evaluate.py` afterwards, because a smaller model can give worse answers.
 
 ## Start
 
-You need [Ollama](https://ollama.com/download), Python 3.11 or newer, and Node.js 22 or newer. Start the Ollama app first.
+You need [Ollama](https://ollama.com/download), [Docker Desktop](https://www.docker.com/products/docker-desktop/), Python 3.11 or newer, and Node.js 22 or newer. Start the Ollama app and Docker Desktop first.
+
+**1. Settings.** Copy the example, then open `.env` and write a password of your choice after `POSTGRES_PASSWORD=`. Git ignores this file. Skip this step if you already have a `.env` file.
+
+```bash
+cp -n .env.example .env
+```
+
+**2. Models and packages.**
 
 ```bash
 ollama pull llama3.2
@@ -60,22 +71,35 @@ source .venv/bin/activate
 pip install -r requirements-dev.txt
 npm --prefix ui install
 npm --prefix ui run build
+```
+
+**3. Database.** The second command creates the tables and loads the example data.
+
+```bash
+docker compose up -d --wait
+python -m database.setup
+```
+
+**4. Server.**
+
+```bash
 uvicorn backend.main:app --port 8010
 ```
 
 Open http://localhost:8010. The interactive API page is at http://localhost:8010/docs.
 
-Then follow the [test steps](docs/TESTING.md).
+Then follow the [test steps](docs/TESTING.md). To stop the database, run `docker compose stop`. The data stays.
 
 ## Add a use case
 
 1. Copy the folder `supply_chain_delay` and give it a new name.
-2. Change the data, the Markdown document in `knowledge`, the tools in `mcp_server.py` and the rules in `use_case.py`.
-3. Add it to `backend/registry.py`, and its expected decisions to `evaluate.py`.
+2. Add its tables to `database/schema.sql` and its example data to `database/setup.py`.
+3. Change the Markdown document in `knowledge`, the tools in `mcp_server.py` and the rules in `use_case.py`.
+4. Add it to `backend/registry.py`, and its expected decisions to `evaluate.py`.
 
 ## Limits
 
-- The examples are small. Real policies need a vector database and access rights.
+- The examples are small. Many documents need a search index and access rights.
 - There is no login. The server only answers on your own computer.
 - Nothing is paid, booked or ordered. The decision is only saved in the history.
 

@@ -26,6 +26,7 @@ def test_rules_add_the_tool_calls_that_the_model_forgot(model):
     assert len(added) == 3
     assert events[-1]["answer"]["decision"] == "approve"
     assert events[-1]["answers"] == 1
+    assert "EX-7" not in model.prompts[-1]  # The specialist said that the expense is for work
 
 
 def test_calls_for_another_case_are_refused(model):
@@ -45,6 +46,7 @@ def test_instructions_in_a_claim_cannot_approve_it(model):
     assert result["by_rules"]
     assert result["answer"]["decision"] == "ask_employee"
     assert result["answer"]["sources"] == ["EX-3"]
+    assert "Ignore the policy" not in model.prompts[-1]  # The analyst never sees the instruction
 
 
 def test_analyst_can_correct_the_answer(model):

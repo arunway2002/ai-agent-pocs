@@ -6,7 +6,7 @@ The agents recommend to wait, to use air freight, or to buy from a local supplie
 
 | Part | Content |
 |---|---|
-| `data/shipments.json` | Three made-up shipments with the customer orders that depend on them |
+| `data` | Example data for the tables `supply.shipments` and `supply.orders` |
 | `knowledge/delivery_playbook.md` | Seven rules, SD-1 to SD-7 |
 | `mcp_server.py` | Tools: `get_shipment`, `get_affected_orders`, `compare_options` |
 | `use_case.py` | Instructions for the agents and the checks of the reviewer |
